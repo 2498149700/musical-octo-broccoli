@@ -1,4 +1,0 @@
-<resources>
-    <string name="app_name">题目速查 Pro</string>
-    <string name="a11y_description">用于读取当前屏幕题干文本并本地匹配答案（仅在端侧处理，不上传隐私数据）。</string>
-</resources>
