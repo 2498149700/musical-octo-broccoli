@@ -37,7 +37,7 @@ class ScreenCaptureService : Service() {
     private var scanJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ocrEngine by lazy { MlKitChineseOcrEngine() }
-    private val diffChecker = FrameDiffChecker(0.05f)
+    private val diffChecker = FrameDiffChecker(0.02f)
 
     companion object {
         private const val CHANNEL_ID = "quiz_capture_ch"
@@ -93,7 +93,7 @@ class ScreenCaptureService : Service() {
         scanJob?.cancel()
         scanJob = scope.launch {
             while (isActive) {
-                delay(800)
+                delay(300)
                 val img = imageReader?.acquireLatestImage() ?: continue
                 try {
                     val plane = img.planes[0]

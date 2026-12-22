@@ -44,11 +44,13 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "quiz_overlay_ch"
         private const val NOTIF_ID = 1001
         val uiState = MutableStateFlow(OverlayUiState())
+        val isRunning = MutableStateFlow(false)
         var onTriggerCapture: (() -> Unit)? = null
     }
 
     override fun onCreate() {
         super.onCreate()
+        isRunning.value = true
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         startForegroundCompat()
         initOverlay()
@@ -63,7 +65,7 @@ class OverlayService : Service() {
         val notif = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle("题目速查 Pro 运行中")
-            .setContentText("点击悬浮窗即可识题匹配")
+            .setContentText("点击悬浮窗识题，点击右上角 ✕ 关闭")
             .setOngoing(true)
             .build()
         startForeground(NOTIF_ID, notif)
@@ -101,6 +103,22 @@ class OverlayService : Service() {
             textSize = 11f
             setTextColor(Color.parseColor("#93C5FD"))
         }
+
+        val btnClose = TextView(this).apply {
+            text = "✕"
+            textSize = 14f
+            setTextColor(Color.parseColor("#FCA5A5"))
+            setPadding(24, 0, 0, 0)
+            setOnClickListener { stopSelf() }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(tvStatus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(btnClose)
+        }
+
         val tvAnswer = TextView(this).apply {
             text = ""
             textSize = 13f
@@ -112,8 +130,8 @@ class OverlayService : Service() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bg
-            setPadding(28, 18, 28, 18)
-            addView(tvStatus)
+            setPadding(28, 18, 22, 18)
+            addView(headerRow)
             addView(tvAnswer)
         }
 
@@ -170,6 +188,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning.value = false
         scope.cancel()
         rootView?.let { runCatching { windowManager.removeView(it) } }
         rootView = null

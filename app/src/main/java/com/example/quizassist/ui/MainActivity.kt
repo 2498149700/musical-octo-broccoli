@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val count by dao.observeCount().collectAsState(initial = 0)
                 val recent by dao.observeRecent().collectAsState(initial = emptyList())
+                val overlayRunning by OverlayService.isRunning.collectAsState()
                 var searchText by remember { mutableStateOf("") }
                 var searchAnswer by remember { mutableStateOf("") }
 
@@ -112,7 +113,10 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    if (!Settings.canDrawOverlays(this@MainActivity)) {
+                                    if (overlayRunning) {
+                                        stopService(Intent(this@MainActivity, OverlayService::class.java))
+                                        Toast.makeText(this@MainActivity, "悬浮窗已关闭", Toast.LENGTH_SHORT).show()
+                                    } else if (!Settings.canDrawOverlays(this@MainActivity)) {
                                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                                     } else {
                                         val i = Intent(this@MainActivity, OverlayService::class.java)
@@ -121,7 +125,7 @@ class MainActivity : ComponentActivity() {
                                         Toast.makeText(this@MainActivity, "悬浮窗已启动", Toast.LENGTH_SHORT).show()
                                     }
                                 }
-                            ) { Text("开启悬浮窗") }
+                            ) { Text(if (overlayRunning) "关闭悬浮窗" else "开启悬浮窗") }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
