@@ -18,8 +18,7 @@ data class QuestionEntity(
     val stemHash: String,
     @ColumnInfo(name = "stem_bigram")
     val stemBigram: String,
-    val optionsJson: String,                // JSON 数组文本（用 
- 分隔或标准 JSON）
+    val optionsJson: String,                // JSON 数组文本（用换行分隔或标准 JSON）
     val answerText: String,                 // 正确答案文本（抗选项乱序）
     val explanation: String = "",
     val bankName: String = "默认题库"

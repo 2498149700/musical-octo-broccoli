@@ -21,8 +21,8 @@ object TextNormalizer {
     fun cleanStem(raw: String): String {
         return toHalfWidth(raw)
             .lowercase()
-            .replace(Regex("^\s*(?:第?\d+[.、)）\s]+|【[^】]+】|\[[^\]]+\])"), "")
-            .replace(Regex("\(\s*\d+(?:\.\d+)?\s*分\s*\)"), "")
+            .replace(Regex("^\\s*(?:第?\\d+[.、)）\\s]+|【[^】]+】|\\[[^\\]]+\\])"), "")
+            .replace(Regex("\\(\\s*\\d+(?:\\.\\d+)?\\s*分\\s*\\)"), "")
             .replace(Regex("[^\u4e00-\u9fa5a-z0-9]"), "")
     }
 

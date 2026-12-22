@@ -63,16 +63,16 @@ object ExamDocxParser {
 
     private fun preSegment(raw: String): String {
         var s = TextNormalizer.toHalfWidth(raw).replace(Regex("\r\n?"), "\n")
-        s = s.replace(Regex("([一二三四五六七八九十]+\s*[、.．]\s*(?:单选|多选|判断|填空|简答|不定项)[^\n]{0,30}?[）)])"), "\n$1\n")
-        s = s.replace(Regex("(答案\s*:\s*[_\s]*标准答案\s*:\s*_*[^_\s\n]+_*\s*(?:本题得分\s*:\s*_*[^_\n]+_*)?)"), "\n$1\n")
-        s = s.replace(Regex("(正确\s{1,8}错误)(?=\s*(?:\n|答案|标准答案))"), "\n$1\n")
-        s = s.replace(Regex("([^\n\d])(\d{1,4}\s*[、.．]\s*(?=[\u4e00-\u9fa5A-Za-z(“"《（\[]))")) { m ->
+        s = s.replace(Regex("([一二三四五六七八九十]+\\s*[、.．]\\s*(?:单选|多选|判断|填空|简答|不定项)[^\n]{0,30}?[）)])"), "\n$1\n")
+        s = s.replace(Regex("(答案\\s*:\\s*[_\\s]*标准答案\\s*:\\s*_*[^_\\s\n]+_*\\s*(?:本题得分\\s*:\\s*_*[^_\n]+_*)?)"), "\n$1\n")
+        s = s.replace(Regex("(正确\\s{1,8}错误)(?=\\s*(?:\n|答案|标准答案))"), "\n$1\n")
+        s = s.replace(Regex("([^\n\\d])(\\d{1,4}\\s*[、.．]\\s*(?=[\u4e00-\u9fa5A-Za-z(“\"《（\\[]))")) { m ->
             val prev = m.groupValues[1]
             val head = m.groupValues[2]
-            if (prev.matches(Regex("[)_\n分。?!；;”"错误正确]$"))) "$prev\n$head" else m.value
+            if (prev.matches(Regex("[)_\n分。?!；;”\"错误正确]$"))) "$prev\n$head" else m.value
         }
-        s = s.replace(Regex("(\(\s*\d+(?:\.\d+)?\s*分\s*\))"), "$1\n")
-        s = s.replace(Regex("([^\nA-Za-z])([A-F]\s*[、.．:：](?=\s*[^\s\n]))"), "$1\n$2")
+        s = s.replace(Regex("(\\(\\s*\\d+(?:\\.\\d+)?\\s*分\\s*\\))"), "$1\n")
+        s = s.replace(Regex("([^\nA-Za-z])([A-F]\\s*[、.．:：](?=\\s*[^\\s\n]))"), "$1\n$2")
         s = s.replace(Regex("([A-Z]{2,})([B-F]、)"), "$1\n$2")
         return s
     }
@@ -81,11 +81,11 @@ object ExamDocxParser {
         val segmented = preSegment(raw).trim()
         if (segmented.isEmpty()) return emptyList()
 
-        val startRegex = Regex("(?:^|\n)(?:[一二三四五六七八九十]+\s*[、.．]\s*(?:单选|多选|判断|填空)|1\s*[、.．])")
+        val startRegex = Regex("(?:^|\n)(?:[一二三四五六七八九十]+\\s*[、.．]\\s*(?:单选|多选|判断|填空)|1\\s*[、.．])")
         val body = startRegex.find(segmented)?.let { segmented.substring(it.range.first).trim() } ?: segmented
 
-        val qStartRe = Regex("^(?:【\s*(?:单选|多选|判断|填空|简答)[^】]*】\s*)?(?:第\s*\d+\s*题|\(\s*\d+\s*\)|Q\s*\d+|\d{1,4}\s*(?:[、)）]|[.](?!\d)))\s*", RegexOption.IGNORE_CASE)
-        val sectionRe = Regex("^[一二三四五六七八九十]+\s*[、.．]\s*(单选|多选|判断|填空|简答|不定项)")
+        val qStartRe = Regex("^(?:【\\s*(?:单选|多选|判断|填空|简答)[^】]*】\\s*)?(?:第\\s*\\d+\\s*题|\\(\\s*\\d+\\s*\\)|Q\\s*\\d+|\\d{1,4}\\s*(?:[、)）]|[.](?!\\d)))\\s*", RegexOption.IGNORE_CASE)
+        val sectionRe = Regex("^[一二三四五六七八九十]+\\s*[、.．]\\s*(单选|多选|判断|填空|简答|不定项)")
 
         data class Block(val text: String, val sectionType: String)
         val blocks = mutableListOf<Block>()
@@ -128,32 +128,32 @@ object ExamDocxParser {
             var explanation = ""
 
             for (line in blk.text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }) {
-                if (line.matches(Regex("^正确\s+错误$")) || line.matches(Regex("^错误\s+正确$"))) {
+                if (line.matches(Regex("^正确\\s+错误$")) || line.matches(Regex("^错误\\s+正确$"))) {
                     if (type.isEmpty()) type = "判断题"
                     continue
                 }
-                if (line.matches(Regex("^\(\s*\d+(?:\.\d+)?\s*分\s*\)$"))) continue
+                if (line.matches(Regex("^\\(\\s*\\d+(?:\\.\\d+)?\\s*分\\s*\\)$"))) continue
 
-                val stdAns = Regex("标准答案\s*:\s*_*\s*([A-Fa-f]{1,6}|正确|错误|对|错|√|×|[^_\s]+)\s*_*" , RegexOption.IGNORE_CASE).find(line)
+                val stdAns = Regex("标准答案\\s*:\\s*_*\\s*([A-Fa-f]{1,6}|正确|错误|对|错|√|×|[^_\\s]+)\\s*_*", RegexOption.IGNORE_CASE).find(line)
                 if (stdAns != null) {
                     answerRaw = stdAns.groupValues[1].trim()
                     continue
                 }
 
-                val ansMatch = Regex("^(?:【|\[)?\s*(?:参考答案|正确答案|答案)\s*(?:】|\]|:|：)\s*(.*)$", RegexOption.IGNORE_CASE).find(line)
+                val ansMatch = Regex("^(?:【|\\[)?\\s*(?:参考答案|正确答案|答案)\\s*(?:】|\\]|:|：)\\s*(.*)$", RegexOption.IGNORE_CASE).find(line)
                 if (ansMatch != null) {
                     val v = ansMatch.groupValues[1].replace(Regex("本题得分.*$"), "").replace("_", "").trim()
                     if (v.isNotEmpty()) answerRaw = v
                     continue
                 }
 
-                val expMatch = Regex("^(?:【|\[)?\s*(?:题目解析|答案解析|解析)\s*(?:】|\]|:|：)\s*(.*)$", RegexOption.IGNORE_CASE).find(line)
+                val expMatch = Regex("^(?:【|\\[)?\\s*(?:题目解析|答案解析|解析)\\s*(?:】|\\]|:|：)\\s*(.*)$", RegexOption.IGNORE_CASE).find(line)
                 if (expMatch != null) {
                     explanation = expMatch.groupValues[1].trim()
                     continue
                 }
 
-                val optMatch = Regex("^([A-Fa-f])[.、．:：)）]\s*(.+)$").find(line)
+                val optMatch = Regex("^([A-Fa-f])[.、．:：)）]\\s*(.+)$").find(line)
                 if (optMatch != null) {
                     val key = optMatch.groupValues[1].uppercase()
                     val text = optMatch.groupValues[2].trim()
@@ -165,19 +165,19 @@ object ExamDocxParser {
                 }
 
                 val stemPart = line.replace(qStartRe, "")
-                    .replace(Regex("^【[^】]*(?:单选|多选|判断|填空)[^】]*】\s*"), "")
-                    .replace(Regex("\(\s*\d+(?:\.\d+)?\s*分\s*\)\s*$"), "")
+                    .replace(Regex("^【[^】]*(?:单选|多选|判断|填空)[^】]*】\\s*"), "")
+                    .replace(Regex("\\(\\s*\\d+(?:\\.\\d+)?\\s*分\\s*\\)\\s*$"), "")
                     .trim()
                 if (stemPart.isNotEmpty()) stemLines.add(stemPart)
             }
 
-            val stemRaw = stemLines.joinToString(" ").replace(Regex("\(\s*\d+(?:\.\d+)?\s*分\s*\)"), "").trim()
+            val stemRaw = stemLines.joinToString(" ").replace(Regex("\\(\\s*\\d+(?:\\.\\d+)?\\s*分\\s*\\)"), "").trim()
             if (stemRaw.isEmpty()) continue
 
             if (type.isEmpty()) {
                 type = when {
                     options.isEmpty() && answerRaw.matches(Regex("^(对|错|正确|错误|√|×|T|F)$", RegexOption.IGNORE_CASE)) -> "判断题"
-                    answerRaw.replace(Regex("[,，、\s]+"), "").matches(Regex("^[A-F]{2,6}$", RegexOption.IGNORE_CASE)) -> "多选题"
+                    answerRaw.replace(Regex("[,，、\\s]+"), "").matches(Regex("^[A-F]{2,6}$", RegexOption.IGNORE_CASE)) -> "多选题"
                     options.isEmpty() -> "填空题"
                     else -> "单选题"
                 }
@@ -212,7 +212,7 @@ object ExamDocxParser {
         val c = TextNormalizer.toHalfWidth(raw).trim()
         if (c.matches(Regex("^(对|正确|true|t|√|✓|是)$", RegexOption.IGNORE_CASE))) return "正确"
         if (c.matches(Regex("^(错|错误|false|f|×|✗|否)$", RegexOption.IGNORE_CASE))) return "错误"
-        val compact = c.replace(Regex("[,，、;；\s|｜]+"), "").uppercase()
+        val compact = c.replace(Regex("[,，、;；\\s|｜]+"), "").uppercase()
         if (compact.matches(Regex("^[A-F]{1,6}$")) && optMap.isNotEmpty()) {
             val mapped = compact.toCharArray().distinct().mapNotNull { optMap[it.toString()] }
             if (mapped.isNotEmpty()) return mapped.joinToString(" | ")
