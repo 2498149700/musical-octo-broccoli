@@ -1,5 +1,6 @@
 package com.example.quizassist.core.matcher
 
+import com.example.quizassist.data.local.AppDatabase
 import com.example.quizassist.data.local.QuestionDao
 import com.example.quizassist.data.local.QuestionEntity
 import kotlin.math.max
@@ -29,9 +30,21 @@ class QuestionMatcher(private val dao: QuestionDao) {
             return MatchResult(MatchLevel.L1_HASH, hit, 1.0f, elapsedMs(startNs))
         }
 
-        // 第 2 级：FTS5 BM25 召回 Top 20
-        val ftsQuery = TextNormalizer.buildFtsQuery(clean)
-        val candidates = runCatching { dao.recallCandidates(ftsQuery, 20) }.getOrDefault(emptyList())
+        // 第 2 级：FTS5 BM25 召回 Top 20（若机型不支持 FTS5，自动回退 LIKE / 模糊召回）
+        var candidates: List<QuestionEntity> = if (AppDatabase.fts5Available) {
+            val ftsQuery = TextNormalizer.buildFtsQuery(clean)
+            runCatching { dao.recallCandidates(ftsQuery, 20) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+        if (candidates.isEmpty()) {
+            val kw = clean.take(8)
+            candidates = runCatching { dao.searchFallback(kw, 30) }.getOrDefault(emptyList())
+        }
+        if (candidates.isEmpty()) {
+            candidates = runCatching { dao.getAllForMatch(500) }.getOrDefault(emptyList())
+        }
 
         // 第 3 级：编辑距离相似度精排
         var best: QuestionEntity? = null

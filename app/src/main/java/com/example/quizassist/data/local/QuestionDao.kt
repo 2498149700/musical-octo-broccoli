@@ -27,6 +27,14 @@ interface QuestionDao {
     @Query("SELECT * FROM questions WHERE stem_hash = :hash LIMIT 1")
     suspend fun findByHash(hash: String): QuestionEntity?
 
+    /** 兜底检索：当手机系统 SQLite 不支持 FTS5 时自动切换 LIKE 召回 */
+    @Query("SELECT * FROM questions WHERE stemClean LIKE '%' || :kw || '%' OR stemRaw LIKE '%' || :kw || '%' LIMIT :limit")
+    suspend fun searchFallback(kw: String, limit: Int = 30): List<QuestionEntity>
+
+    /** 全量小库兜底：用于模糊短句匹配 */
+    @Query("SELECT * FROM questions LIMIT :limit")
+    suspend fun getAllForMatch(limit: Int = 500): List<QuestionEntity>
+
     /** 第 2 级：FTS5 BM25 召回候选 */
     @RawQuery(observedEntities = [QuestionEntity::class])
     suspend fun searchByFtsRaw(query: SupportSQLiteQuery): List<QuestionEntity>
