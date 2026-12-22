@@ -6,6 +6,7 @@ import com.example.quizassist.core.matcher.TextNormalizer
 import com.example.quizassist.data.local.QuestionEntity
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
@@ -19,11 +20,20 @@ import java.util.zip.ZipInputStream
 object ExamDocxParser {
 
     fun importFromUri(context: Context, uri: Uri, bankName: String = "导入题库"): List<QuestionEntity> {
-        val rawText = context.contentResolver.openInputStream(uri)?.use { stream ->
-            val name = uri.toString().lowercase()
-            if (name.endsWith(".docx")) extractDocxText(stream)
-            else stream.bufferedReader(Charsets.UTF_8).readText()
-        }.orEmpty()
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("无法读取所选文件")
+        if (bytes.size >= 4 &&
+            bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte() &&
+            bytes[2] == 0x11.toByte() && bytes[3] == 0xE0.toByte()
+        ) {
+            throw IllegalArgumentException("这是旧版 .doc 格式，请先另存为 .docx 再导入")
+        }
+        val isZip = bytes.size >= 2 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
+        val rawText = if (isZip) {
+            extractDocxText(ByteArrayInputStream(bytes))
+        } else {
+            bytes.toString(Charsets.UTF_8)
+        }
         return parseExamText(rawText, bankName)
     }
 

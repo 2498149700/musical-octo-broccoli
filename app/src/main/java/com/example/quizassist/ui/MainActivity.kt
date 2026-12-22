@@ -51,14 +51,18 @@ class MainActivity : ComponentActivity() {
                 ) { uri: Uri? ->
                     if (uri != null) {
                         lifecycleScope.launch {
-                            val items = withContext(Dispatchers.IO) {
-                                ExamDocxParser.importFromUri(this@MainActivity, uri)
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { ExamDocxParser.importFromUri(this@MainActivity, uri) }
                             }
-                            if (items.isNotEmpty()) {
-                                withContext(Dispatchers.IO) { dao.insertAll(items) }
-                                Toast.makeText(this@MainActivity, "成功导入 ${items.size} 道题目！", Toast.LENGTH_LONG).show()
-                            } else {
-                                Toast.makeText(this@MainActivity, "未解析到题目，请检查文件格式", Toast.LENGTH_LONG).show()
+                            result.onSuccess { items ->
+                                if (items.isNotEmpty()) {
+                                    withContext(Dispatchers.IO) { dao.insertAll(items) }
+                                    Toast.makeText(this@MainActivity, "成功导入 ${items.size} 道题目！", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(this@MainActivity, "未解析到题目，请确认是 .docx 或 .txt 文本题库", Toast.LENGTH_LONG).show()
+                                }
+                            }.onFailure { err ->
+                                Toast.makeText(this@MainActivity, "导入失败：${err.message ?: "请确认是 .docx 文件"}", Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -101,10 +105,7 @@ class MainActivity : ComponentActivity() {
                             Button(
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    filePicker.launch(arrayOf(
-                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                        "text/plain"
-                                    ))
+                                    filePicker.launch(arrayOf("*/*"))
                                 }
                             ) { Text("导入 .docx 题库") }
 
